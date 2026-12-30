@@ -1415,18 +1415,25 @@ function card(r,d){const g=r.sig&&r.sig.d===d?r.sig:null,p=v=>r.x?v.toLocaleStri
 function show(R){const sc=r=>r.m?r.m.x*10-r.m.age+(r.trend===r.m.v?4:0)+(r.sig&&r.sig.d===r.m.v?5:0):0,has=R.filter(r=>r.m).sort((a,b)=>sc(b)-sc(a));
 q("scrO").innerHTML=[["BELI · cocok 100%","#2dd4a7",has.filter(r=>r.m.x===14&&r.m.v>0)],["JUAL · cocok 100%","#ff5d73",has.filter(r=>r.m.x===14&&r.m.v<0)],["Mendekati kategori JSON","#f5b942",has.filter(r=>r.m.x<14)],["Sinyal SMC tanpa pola JSON","#c9a8ff",R.filter(r=>!r.m&&r.sig)]].map(([t,c,a])=>"<section style='--c:"+c+"'><b style='color:"+c+"'>"+t+" ("+a.length+")</b>"+(a.slice(0,40).map(r=>card(r,r.m?r.m.v:r.sig.d)).join("")||"<small>Belum ada.</small>")+"</section>").join("")}
 const IDXTF={60:"1",900:"15",1800:"30",3600:"60",14400:"240",86400:"1D"},wait=ms=>new Promise(r=>setTimeout(r,ms));
-async function idxGet(p){const own=q("scrP").value.trim().replace(/\/+$/,"");const r=await fetch((own||window.IDX_PROXY||"https://indodax.com")+p);if(!r.ok)throw Error("HTTP "+r.status);return r.json()}
-async function scanIdx(){const id=++run,g=gr;clearTimeout(timer);q("scrO").innerHTML="";const tf=IDXTF[g];
+let idxBase="";
+/* terima alamat tanpa https://, dengan garis miring, atau yang sudah ditempel /api/summaries */
+const rapikan=s=>{s=(s||"").trim();if(!s)return"";if(!/^https?:\/\//i.test(s))s="https://"+s;try{const u=new URL(s);return u.origin+u.pathname.replace(/\/+$/,"").replace(/\/(api\/summaries|index\.html)$/,"")}catch(e){return""}};
+async function idxReq(base,p){const r=await fetch(base+p,{signal:AbortSignal.timeout(15000),cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const s=await r.text();try{return JSON.parse(s)}catch(e){throw Error("balasan bukan data JSON")}}
+/* urutan: kolom Proxy, alamat Worker yang menyajikan halaman ini, lalu langsung. Yang berhasil dipakai seterusnya */
+async function idxGet(p){if(idxBase)return idxReq(idxBase,p);const inj=/^https?:/.test(window.IDX_PROXY||"")?window.IDX_PROXY:"",list=[...new Set([rapikan(q("scrP").value),inj,"https://indodax.com"].filter(Boolean))],log=[];
+for(const b of list){try{const j=await idxReq(b,p);if(!j||!j.tickers)throw Error("bukan data pasar Indodax");idxBase=b;return j}catch(e){log.push(b.replace(/^https?:\/\//,"")+": "+e.message)}}
+throw Error(log.join("; "))}
+async function scanIdx(){const id=++run,g=gr;idxBase="";clearTimeout(timer);q("scrO").innerHTML="";const tf=IDXTF[g];
 if(!tf){q("scrS").textContent="Indodax tidak punya timeframe "+TF[g]+". Pilih 1m, 15m, 30m, 1h, 4h atau 1d di aplikasi, lalu tekan Pindai.";return}
 const found=[];let done=0,fail=0,sepi=0;q("scrS").textContent="Mengambil daftar pasar Indodax…";
 try{const min=+q("scrV").value*1e6,t=(await idxGet("/api/summaries")).tickers,list=Object.keys(t).filter(k=>k.endsWith("_idr")&&!/^(usdt|usdc|dai|busd|tusd|idrt)_/.test(k)&&+t[k].vol_idr>=min).sort((a,b)=>t[b].vol_idr-t[a].vol_idr);
 for(const k of list){if(id!==run)return;if(g!==gr)return scanIdx();const b=k.slice(0,-4).toUpperCase(),t0=Date.now();
 try{const now=Math.floor(t0/1000),rows=await idxGet("/tradingview/history_v2?symbol="+b+"IDR&tf="+tf+"&from="+(now-600*g)+"&to="+now);if(id!==run||g!==gr)continue;
 const c=rows.map(z=>({t:+z.Time,o:+z.Open,h:+z.High,l:+z.Low,c:+z.Close,v:+z.Volume})).sort((a,b)=>a.t-b.t),last=c[c.length-1];
-if(c.filter(z=>z.v>0).length<c.length*.6)sepi++;else{if(last&&last.t+g<=now)c.push({t:last.t+g,o:last.c,h:last.c,l:last.c,c:last.c});const r=analyse(b,c);if(r){r.x=1;found.push(r)}}}catch(e){fail++;if(/429/.test(e.message))await wait(60000);else if(done===0&&fail>2)throw e}
+if(c.filter(z=>z.v>0).length<c.length*.6)sepi++;else{if(last&&last.t+g<=now)c.push({t:last.t+g,o:last.c,h:last.c,l:last.c,c:last.c});const r=analyse(b,c);if(r){r.x=1;found.push(r)}}}catch(e){fail++;if(/429/.test(e.message))await wait(60000);else if(fail>=5&&fail===done+1)throw e}
 q("scrS").textContent="Indodax "+TF[g]+": memindai "+(++done)+"/"+list.length;show(found);await wait(Math.max(0,400-(Date.now()-t0)))}
 q("scrS").textContent="Indodax "+TF[g]+". "+done+" pasangan, "+sepi+" dilewati karena sepi, "+fail+" gagal. "+new Date().toLocaleTimeString("id-ID");timer=setTimeout(scan,(g-(Date.now()/1000)%g+4)*1000)}
-catch(e){if(id!==run)return;q("scrS").textContent="Indodax tidak bisa diakses dari browser ("+e.message+"). Kemungkinan diblokir CORS: isi kolom Proxy Indodax, lalu Pindai."}}
+catch(e){if(id!==run)return;q("scrS").textContent="Gagal mengambil data Indodax. "+e.message+". "+(q("scrP").value.trim()||/^https?:/.test(window.IDX_PROXY||"")?"Periksa alamat Worker: buka alamat itu ditambah /api/summaries di browser, harus tampil data angka.":"Belum ada proxy: deploy worker_indodax.js ke Cloudflare, lalu isi alamatnya di kolom Proxy Indodax.")}}
 async function scan(){if(q("scrE").value==="idx")return scanIdx();const id=++run,g=gr;clearTimeout(timer);const found=[];let next=0,done=0,fail=0;q("scrS").textContent="Mengambil daftar pasar…";
 try{const min=+q("scrV").value*1e6,list=(await get("ticker/24hr")).filter(t=>/^[A-Z0-9]+USDT$/.test(t.symbol)&&t.count>0&&+t.quoteVolume>=min).sort((a,b)=>b.quoteVolume-a.quoteVolume).map(t=>t.symbol.slice(0,-4)).filter(b=>!STABLE.test(b));
 const work=async()=>{while(next<list.length&&id===run&&g===gr){const b=list[next++];try{const rows=await get("klines?symbol="+b+"USDT&interval="+TF[g]+"&limit=600");if(id!==run||g!==gr)return;const r=analyse(b,rows.map(k=>({t:k[0]/1000,o:+k[1],h:+k[2],l:+k[3],c:+k[4]})));if(r)found.push(r)}catch(e){fail++;if(/429|418/.test(e.message))next=list.length}q("scrS").textContent="Timeframe "+TF[g]+": memindai "+(++done)+"/"+list.length}};
