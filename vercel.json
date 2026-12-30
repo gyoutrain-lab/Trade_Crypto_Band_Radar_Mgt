@@ -1,0 +1,4 @@
+{ "rewrites": [
+  { "source": "/api/summaries", "destination": "/api/indodax?p=api/summaries" },
+  { "source": "/tradingview/history_v2", "destination": "/api/indodax?p=tradingview/history_v2" }
+] }
