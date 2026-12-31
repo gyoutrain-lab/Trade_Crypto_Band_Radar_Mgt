@@ -1,0 +1,34 @@
+BAND RADAR - CARA MENJALANKAN
+
+A. Di komputer sendiri (paling disarankan)
+   1. Pasang Node.js 22 atau lebih baru.
+   2. Ekstrak ZIP, lalu klik dua kali jalankan.bat (Windows)
+      atau ketik: node server_lokal.mjs
+   3. Buka http://localhost:8790/health  -> harus "ok": true
+   4. Buka http://localhost:8790 -> Screener -> Sumber: Indodax (IDR)
+   5. Pilih timeframe 1h di aplikasi, tekan Pindai.
+   Port dipakai program lain: set PORT=8791 lalu node server_lokal.mjs
+
+B. Cloudflare Worker
+   npx wrangler login
+   npx wrangler deploy
+   Cek https://<alamat-worker>/health
+   Jika hasilnya 403, Indodax menolak server Cloudflare: pakai cara A atau C.
+
+C. Vercel
+   Unggah isi folder ini (index.html, api/indodax.js, vercel.json, package.json).
+   npx vercel --prod
+   Cek https://<alamat-vercel>/api/summaries
+
+CARA MEMBACA SCREENER (versi 10)
+Baris Kematangan (satu koin hanya di satu kelompok):
+  Siap entry   = status Layak (6/6, min. 1 konfirmasi, bukan likuiditas C), tidak sideways, level tidak berlawanan
+  Tunggu harga = Entry masih berlaku, min. 4/6, tetapi harga sudah lari lebih dari 50% jarak SL
+  Pantau       = min. 4/6, belum memenuhi di atas
+  Jual         = arah turun; di spot artinya keluar dari koin yang dimiliki
+  Belum        = kurang dari 4/6
+Baris Level:
+  STRONG / LANJUT / TREN = tingkat tren yang sama dengan judul grafik
+  JSON 100% / 93%        = 14 atau 13 dari 14 ciri cocok dengan aturan JSON
+Tulisan "Kurang: ..." di kartu menunjukkan syarat yang belum terpenuhi.
+Klik kartu koin: chart utama terbuka dengan aturan, level, dan setelan yang sama dengan screener.
