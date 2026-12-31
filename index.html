@@ -1482,7 +1482,7 @@ async function idxReq(base,p){for(let n=0;;n++){const r=await fetch(base+p,{sign
 if(r.ok&&j)return j;if(n<2&&(r.status===429||r.status>=500)){await new Promise(z=>setTimeout(z,r.status===429?20000*(n+1):1500*(n+1)));continue}
 throw Error(r.ok?"balasan bukan data JSON":"HTTP "+r.status+(j&&j.error?" ("+j.error+")":""))}}
 /* urutan: kolom Proxy, alamat Worker yang menyajikan halaman ini, lalu langsung. Yang berhasil dipakai seterusnya */
-async function idxGet(p){if(idxBase)return idxReq(idxBase,p);const inj=rapikan(window.IDX_PROXY),list=[...new Set([rapikan(q("scrP").value),inj,/^https?:/.test(location.protocol)?location.origin:"","https://smc-proxy.gyoutrading.workers.dev","https://indodax.com"].filter(Boolean))],log=[];
+async function idxGet(p){if(idxBase)return idxReq(idxBase,p);const inj=rapikan(window.IDX_PROXY),list=[...new Set([rapikan(q("scrP").value),inj,/^https?:/.test(location.protocol)?location.origin:"","http://localhost:8790","https://smc-proxy.gyoutrading.workers.dev","https://indodax.com"].filter(Boolean))],log=[];
 for(const b of list){try{const j=await idxReq(b,p);if(!j||!j.tickers)throw Error("bukan data pasar Indodax");idxBase=b;return j}catch(e){log.push(b.replace(/^https?:\/\//,"")+": "+e.message)}}
 throw Error(log.join("; "))}
 async function scanIdx(){const id=++run,g=gr;idxBase="";clearTimeout(timer);q("scrO").innerHTML="";const tf=IDXTF[g];
